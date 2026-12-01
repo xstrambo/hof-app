@@ -417,6 +417,14 @@ body.mit-scan #s-start{--fest:352px}                              /* der Knopf �
 .ue-reiter svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.8}
 .ue-reiter.an{color:var(--text);border-color:var(--gruen-licht);background:var(--flaeche2);box-shadow:inset 0 -3px 0 var(--gruen-licht)}
 .ue-reiter.an svg{stroke:var(--gruen-licht)}
+/* 01.12.2026: Übersicht als Raster aus App-Symbolen (wie ein Startbildschirm); jede App trägt ihre Farbe (--c) */
+.ue-reiter-leiste.ue-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px;overflow:visible;margin:10px 0 0;padding:0}
+.ue-apps .ue-reiter{flex-direction:column;justify-content:flex-start;gap:8px;min-height:112px;padding:6px 2px;border:0;border-radius:16px;background:transparent;box-shadow:none;color:var(--tinte);font-size:14px;font-weight:600;white-space:normal;text-align:center;line-height:1.2}
+.ue-apps .ue-reiter svg{width:68px;height:68px;padding:17px;border-radius:20px;background:var(--c,var(--gruen-licht));stroke:var(--app-zeichen,#fff);stroke-width:1.7;flex:none}
+.ue-apps .ue-reiter.an{background:transparent;box-shadow:none;border:0}
+.ue-apps .ue-reiter.an svg{stroke:var(--app-zeichen,#fff)}
+.ue-apps .ue-reiter:active svg{transform:scale(.94)}
+@media (min-width:600px){.ue-reiter-leiste.ue-apps{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
 .ue-such{height:48px;border-radius:8px;border:1px solid var(--rahmen);background:var(--flaeche2);padding:0 14px;font-size:17px;width:100%}
 .ue-zahlen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .ue-zahl{background:var(--flaeche);border:1px solid var(--linie);border-radius:8px;padding:10px;min-width:0}

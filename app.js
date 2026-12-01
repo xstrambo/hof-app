@@ -1356,6 +1356,10 @@ async function postAnmeldung(f, art) {
 // Der Laptop schickt den Stand nur auf Anfrage: „Aktualisieren“ sendet eine kleine beglaubigte Anfrage, der Laptop baut den Stand aus seinen Quellen und
 // schickt ihn zurück (meist nach wenigen Sekunden). Der zuletzt bekannte Stand bleibt im Handy und ist auch ohne Netz da. Es gibt keine ständige Abfrage.
 let ueReiter = 'lager';                // im Anzeige-Modus bleibt es dabei
+// 01.12.2026 (Niklas: „wie so Apps … wo man draufdrückt und dann kommt man auf eine nächste Seite“): Die Übersicht beginnt mit einem Raster aus
+// App-Symbolen (ueApps). Tippen öffnet den Bereich als eigene Seite; der Pfeil oben führt zurück zum Raster. Die Leiste zum Durchwischen gibt es nicht mehr.
+let ueApps = true;                     // true = das Raster ist offen, false = ein Bereich ist offen
+let ueAppsMoeglich = false;            // false: nur ein Bereich, Anzeige-Modus oder eigene Tafel-Ansicht – dann gibt es kein Raster
 let ueWunschWissen = false;        // „Wissen“ aus dem Menü gewählt, die Seiten sind aber noch nicht da: sobald sie kommen, steht der Reiter offen
 let ueReiterZeigen = false;        // den gewählten Reiter in der Leiste ins Bild holen (er steht hinten)
 let ueSuche = '';
@@ -1469,7 +1473,7 @@ function uebersichtZeichnen() {
   const mitTelefonbuch = !sicht && telefonbuchAktiv() && !!(kopf && kopf.telefonbuch);                // A059: den Reiter „Telefonbuch“ gibt es nur für Verwalter-Handys, mit Freigabe und mit Liste vom Laptop
   const mitArtikel = !sicht && artikelAktiv() && !!(kopf && kopf.artikel);                       // A063: den Reiter „Artikel“ gibt es nur für Verwalter-Handys, mit Freigabe und mit Liste vom Laptop
   const mitWissen = !sicht && wissenAktiv() && !!(kopf && kopf.wissen);                          // N13: den Reiter „Wissen“ gibt es nur für Verwalter-Handys, mit Freigabe und mit den Seiten vom Laptop
-  if (mitWissen && ueWunschWissen) { ueReiter = 'wissen'; ueWunschWissen = false; ueReiterZeigen = true; }              // aus „Mehr“ gewählt, bevor die Seiten da waren
+  if (mitWissen && ueWunschWissen) { ueReiter = 'wissen'; ueApps = false; ueWunschWissen = false; ueReiterZeigen = true; }              // aus „Mehr“ gewählt, bevor die Seiten da waren
   const mitHof = funktionAktiv('hof') && !!(kopf && kopf.hof && kopf.hof.karte === 'ok');       // den Reiter „Hof“ gibt es nur mit Freigabe und nur, wenn der Laptop eine Hof-Karte geschickt hat
   const nur = sicht ? sicht.reiter.filter(name => name !== 'hof' || mitHof) : null;
   if (nur && !nur.includes(ueReiter)) { ueReiter = nur[0] || ''; ueHofWahl = ''; }
@@ -1478,18 +1482,25 @@ function uebersichtZeichnen() {
   if (ueReiter === 'artikel' && !mitArtikel) ueReiter = 'lager';
   if (ueReiter === 'telefonbuch' && !mitTelefonbuch) ueReiter = 'lager';
   if (ueReiter === 'wissen' && !mitWissen) ueReiter = 'lager';
-  zeichneReiter(leiste, ueReiter, name => { if (!ANZEIGE) { ueReiter = name; ueHofWahl = ''; ueWunschWissen = false; uebersichtZeichnen(); uebersichtAuto('reiter'); } }, mitHof, nur, mitBelege, mitArtikel, mitTelefonbuch, mitWissen);
+  zeichneReiter(leiste, ueReiter, name => { if (!ANZEIGE) { ueReiter = name; ueApps = false; ueHofWahl = ''; ueWunschWissen = false; uebersichtZeichnen(); uebersichtAuto('reiter'); window.scrollTo(0, 0); } }, mitHof, nur, mitBelege, mitArtikel, mitTelefonbuch, mitWissen);
+  ueAppsMoeglich = !ANZEIGE && !sicht && leiste.querySelectorAll('.ue-reiter').length > 1;      // eine Station (festes Profil) behält ihre Leiste und zeigt sofort ihren Bereich
+  const appsOffen = ueAppsMoeglich && ueApps;                                    // das Raster: nur die App-Symbole, kein Inhalt und keine Suche
+  leiste.classList.toggle('ue-apps', appsOffen);
+  const offenerName = leiste.querySelector('.ue-reiter.an span');
+  $('#s-uebersicht h1').textContent = !appsOffen && ueAppsMoeglich && offenerName ? offenerName.textContent : 'Übersicht';
   leiste.scrollLeft = links;
   if (ueReiterZeigen && !ueWunschWissen) { ueReiterZeigen = false; const an = leiste.querySelector('.ue-reiter.an'); if (an && an.scrollIntoView) an.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   const ohneReiter = !!nur && !nur.length;
-  leiste.hidden = ohneReiter;
-  $('#ue-such').hidden = ohneReiter;
+  leiste.hidden = ohneReiter || (ueAppsMoeglich && !appsOffen);
+  $('#ue-such').hidden = ohneReiter || appsOffen;
   stationKnoepfe(sicht);
   if (ohneReiter) {                                                              // Station ohne Reiter: ein Satz statt der Tabellen (der des Laptops, wenn er einen geschickt hat)
     const satz = document.createElement('p');
     satz.className = 'ue-hinweis st-satz';
     satz.textContent = sicht.satz || (sicht.reiter.length ? STATION_HOF_FEHLT : STATION_OHNE_REITER);
     $('#ue-seite').replaceChildren(satz);
+  } else if (appsOffen) {
+    $('#ue-seite').replaceChildren();
   } else {
     zeichneInhalt($('#ue-seite'), kopf, ueReiter, ueSuche, ueHofWahl, id => { ueHofWahl = id; uebersichtZeichnen(); }, ANZEIGE ? null : bestellungOeffnen, kartenKontext(), mitBelege ? belegeKontext() : null);
     if (sicht && !sicht.handgriffe.includes('sprechen')) for (const p of $$('#ue-seite .ue-leer-satz')) p.textContent = STATION_LEER;      // ohne „sprechen“ keine Aufforderung „Sag z. B. …“
@@ -1686,7 +1697,7 @@ function kartenKontext() {
     setzeMarke: (x, y, standort) => { kz.marke = { x, y, standort: standort || '' }; },
     sende: (aktion, parameter) => karteSenden(aktion, parameter),
     infos: id => { ueHofWahl = id; neu(); },
-    maschSpringen: id => { kz.maschWahl = id; kz.maschFrage = ''; ueReiter = 'masch'; ueHofWahl = ''; neu(); },
+    maschSpringen: id => { kz.maschWahl = id; kz.maschFrage = ''; ueReiter = 'masch'; ueApps = false; ueHofWahl = ''; neu(); },
     masch: { get wahl() { return kz.maschWahl; }, get frage() { return kz.maschFrage; }, get laeuft() { return kz.laeuft; },
              waehle: id => { kz.maschWahl = id; kz.maschFrage = ''; neu(); }, fragen: id => { kz.maschFrage = id; neu(); }, sende: (a, p) => karteSenden(a, p) },
   };
@@ -1729,7 +1740,10 @@ async function karteSenden(aktion, parameter) {
   uebersichtZeichnen();
   return erg;
 }
-$('#b-zurueck-uebersicht').addEventListener('click', () => history.back());
+$('#b-zurueck-uebersicht').addEventListener('click', () => {
+  if (ueAppsMoeglich && !ueApps && !ueEditor) { ueApps = true; ueHofWahl = ''; uebersichtZeichnen(); window.scrollTo(0, 0); return; }      // aus einem Bereich zurück zum Raster
+  history.back();
+});
 $('#b-ue-neu').addEventListener('click', () => uebersichtAktualisieren());
 $('#ue-such').addEventListener('input', e => {
   ueSuche = e.target.value;
@@ -1859,7 +1873,7 @@ function scannenOeffnen() {
 }
 $('#b-uebersicht').addEventListener('click', () => zeige('s-uebersicht'));
 $('#nav-start').addEventListener('click', () => geheZu('s-start'));
-$('#nav-uebersicht').addEventListener('click', () => geheZu('s-uebersicht'));
+$('#nav-uebersicht').addEventListener('click', () => { ueApps = true; geheZu('s-uebersicht'); });
 $('#nav-post').addEventListener('click', () => geheZu('s-post'));
 $('#nav-anleitungen').addEventListener('click', () => geheZu('s-anleitungen'));
 $('#nav-mehr').addEventListener('click', () => { if (offenesBlatt === 'mehr') blattZuMitZurueck(); else blattOeffnen('mehr'); });
@@ -1867,7 +1881,7 @@ for (const id of ['#b-mehr-zu', '#b-mehr-abbrechen', '#b-fab-zu', '#b-fab-abbrec
   $(id).addEventListener('click', () => { if (Date.now() - blattOffenSeit > 400) blattZuMitZurueck(); });          // kurz nach dem Öffnen (Finger noch auf dem Knopf) zählt ein Tippen nicht
 }
 $('#mehr-hof').addEventListener('click', () => {
-  ueReiter = 'hof'; ueHofWahl = '';
+  ueReiter = 'hof'; ueApps = false; ueHofWahl = '';
   geheZu('s-uebersicht');
   if (ueReiter !== 'hof') meldung('Die Hof-Karte ist noch nicht da – in der Übersicht oben auf „Aktualisieren“ tippen.', 6000);
 });
@@ -1875,7 +1889,7 @@ $('#mehr-scanner').addEventListener('click', scannenOeffnen);
 $('#mehr-wissen').addEventListener('click', () => {
   wissenSchliessen();
   const da = !!(uebersichtFuer(postStand, modus) || {}).wissen;
-  ueReiter = da ? 'wissen' : ueReiter; ueHofWahl = ''; ueWunschWissen = !da; ueReiterZeigen = true;
+  ueReiter = da ? 'wissen' : ueReiter; ueApps = !da; ueHofWahl = ''; ueWunschWissen = !da; ueReiterZeigen = true;
   if (ueSuche) { ueSuche = ''; $('#ue-such').value = ''; }
   geheZu('s-uebersicht');
   if (!da) meldung('Die Anleitungen werden vom Laptop geholt …');
