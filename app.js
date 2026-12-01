@@ -122,6 +122,12 @@ window.addEventListener('popstate', e => {
   blaetterSchliessen();
   const ziel = e.state?.s;
   if (!geraet || geraet.status !== 'frei') return;
+  // 01.12.2026: Ein offener Bereich der Übersicht ist eine eigene Stufe im Verlauf (r = der Bereich). Zurück führt aus dem Bereich zum Raster.
+  if (ziel === 's-uebersicht') {
+    const r = typeof e.state.r === 'string' ? e.state.r : '';
+    ueApps = !r; if (r) ueReiter = r; ueHofWahl = '';
+    if (aktuell === 's-uebersicht') { uebersichtZeichnen(); uebersichtAuto('reiter'); window.scrollTo(0, 0); return; }      // innerhalb der Übersicht: nur neu zeichnen, nicht neu beim Laptop fragen
+  }
   if (ziel && ziel !== 's-zugang' && ziel !== 's-warten') zeige(ziel, { verlauf: false });
   else zeige('s-start', { verlauf: false });
 });
@@ -1482,7 +1488,7 @@ function uebersichtZeichnen() {
   if (ueReiter === 'artikel' && !mitArtikel) ueReiter = 'lager';
   if (ueReiter === 'telefonbuch' && !mitTelefonbuch) ueReiter = 'lager';
   if (ueReiter === 'wissen' && !mitWissen) ueReiter = 'lager';
-  zeichneReiter(leiste, ueReiter, name => { if (!ANZEIGE) { ueReiter = name; ueApps = false; ueHofWahl = ''; ueWunschWissen = false; uebersichtZeichnen(); uebersichtAuto('reiter'); window.scrollTo(0, 0); } }, mitHof, nur, mitBelege, mitArtikel, mitTelefonbuch, mitWissen);
+  zeichneReiter(leiste, ueReiter, name => { if (!ANZEIGE) { const ausRaster = ueAppsMoeglich && ueApps; ueReiter = name; ueApps = false; ueHofWahl = ''; ueWunschWissen = false; if (ausRaster) history.pushState({ s: 's-uebersicht', r: name }, ''); uebersichtZeichnen(); uebersichtAuto('reiter'); window.scrollTo(0, 0); } }, mitHof, nur, mitBelege, mitArtikel, mitTelefonbuch, mitWissen);
   ueAppsMoeglich = !ANZEIGE && !sicht && leiste.querySelectorAll('.ue-reiter').length > 1;      // eine Station (festes Profil) behält ihre Leiste und zeigt sofort ihren Bereich
   const appsOffen = ueAppsMoeglich && ueApps;                                    // das Raster: nur die App-Symbole, kein Inhalt und keine Suche
   leiste.classList.toggle('ue-apps', appsOffen);
@@ -1741,7 +1747,11 @@ async function karteSenden(aktion, parameter) {
   return erg;
 }
 $('#b-zurueck-uebersicht').addEventListener('click', () => {
-  if (ueAppsMoeglich && !ueApps && !ueEditor) { ueApps = true; ueHofWahl = ''; uebersichtZeichnen(); window.scrollTo(0, 0); return; }      // aus einem Bereich zurück zum Raster
+  if (ueAppsMoeglich && !ueApps && !ueEditor) {                                // aus einem Bereich zurück zum Raster
+    if (history.state && history.state.r) { history.back(); return; }          // der Bereich wurde im Raster angetippt: derselbe Weg wie die Zurück-Taste des Handys
+    ueApps = true; ueHofWahl = ''; uebersichtZeichnen(); window.scrollTo(0, 0);  // der Bereich wurde direkt geöffnet (aus „Mehr“): das Raster an seiner Stelle zeigen
+    return;
+  }
   history.back();
 });
 $('#b-ue-neu').addEventListener('click', () => uebersichtAktualisieren());
@@ -1873,7 +1883,14 @@ function scannenOeffnen() {
 }
 $('#b-uebersicht').addEventListener('click', () => zeige('s-uebersicht'));
 $('#nav-start').addEventListener('click', () => geheZu('s-start'));
-$('#nav-uebersicht').addEventListener('click', () => { ueApps = true; geheZu('s-uebersicht'); });
+$('#nav-uebersicht').addEventListener('click', () => {
+  if (aktuell === 's-uebersicht' && !offenesBlatt && ueAppsMoeglich && !ueApps) {     // schon in der Übersicht, ein Bereich ist offen: zurück zum Raster
+    if (history.state && history.state.r) history.back(); else { ueApps = true; ueHofWahl = ''; uebersichtZeichnen(); window.scrollTo(0, 0); }
+    return;
+  }
+  ueApps = true;
+  geheZu('s-uebersicht');
+});
 $('#nav-post').addEventListener('click', () => geheZu('s-post'));
 $('#nav-anleitungen').addEventListener('click', () => geheZu('s-anleitungen'));
 $('#nav-mehr').addEventListener('click', () => { if (offenesBlatt === 'mehr') blattZuMitZurueck(); else blattOeffnen('mehr'); });
