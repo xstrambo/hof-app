@@ -117,6 +117,11 @@ function zeige(id, { verlauf = true } = {}) {
   if (id === 's-pruefen') { bereichAnzeigen(); pruefenRechte(); }
   navAnzeigen();
 }
+// 01.12.2026: kein Vergrößern der ganzen App mit zwei Fingern (iPhone: gesture…-Ereignisse; überall sonst regelt es touch-action in styles.css).
+// Die Karte behandelt ihre Finger selbst und ist ausgenommen.
+for (const art of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(art, e => { if (!(e.target instanceof Element && e.target.closest('.lk-karte'))) e.preventDefault(); }, { passive: false });
+}
 window.addEventListener('popstate', e => {
   blattZu();
   blaetterSchliessen();
